@@ -1,0 +1,155 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  FORGOT_PASSWORD
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String
+  role          Role      @default(USER)
+
+  UserLevelProgress    UserLevelProgress[]
+  UserQuestionProgress UserQuestionProgress[]
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  UserPhaseProgress UserPhaseProgress[]
+  VerificationToken VerificationToken[]
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  type      TokenType 
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model Level {
+  id          String     @id @default(cuid())
+  order       Int
+  title       String
+  description String
+  phases      Phase[]
+  questions   Question[]
+
+  UserLevelProgress UserLevelProgress[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Phase {
+  id       String @id @default(cuid())
+  order    Int
+  title    String
+  duration Int
+  levelId  String
+  level    Level  @relation(fields: [levelId], references: [id])
+
+  questions Question[]
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  UserPhaseProgress UserPhaseProgress[]
+}
+
+model Question {
+  id       String @id @default(cuid())
+  order    Int
+  question String
+  phaseId  String
+  levelId  String
+
+  phase        Phase                  @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  level        Level                  @relation(fields: [levelId], references: [id])
+  options      AnswerOption[]
+  userProgress UserQuestionProgress[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AnswerOption {
+  id         String  @id @default(cuid())
+  text       String
+  isCorrect  Boolean @default(false)
+  questionId String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserLevelProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  levelId     String
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level Level @relation(fields: [levelId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, levelId])
+}
+
+model UserQuestionProgress {
+  id         String    @id @default(cuid())
+  userId     String
+  questionId String
+  answered   Boolean   @default(false)
+  correct    Boolean   @default(false)
+  answeredAt DateTime?
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([userId, questionId])
+}
+
+model UserPhaseProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  phaseId     String
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phase Phase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, phaseId])
+}
